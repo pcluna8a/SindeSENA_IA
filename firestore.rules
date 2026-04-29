@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+    function isSenaEmail() { return request.auth.token.email.endsWith('@sena.edu.co'); }
+
+    // --- Usuarios ---
+    match /usuarios_app/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['uid', 'nombres_completos', 'correo_institucional', 'rol'])
+          && data.uid == request.auth.uid
+          && data.correo_institucional == request.auth.token.email
+          && data.rol in ['INSTRUCTOR', 'ADMINISTRATIVO', 'APRENDIZ', 'CONTRATISTA']
+          && data.nombres_completos is string && data.nombres_completos.size() <= 100;
+      }
+
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isEmailVerified() && isSenaEmail() && isValidUser(incoming()) && incoming().fecha_registro == request.time;
+      allow update: if isOwner(userId) && isValidUser(incoming()) 
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nombres_completos', 'rol', 'area_tematica', 'centro_formacion', 'regional', 'afiliado_active'])
+          && incoming().uid == existing().uid
+          && incoming().correo_institucional == existing().correo_institucional;
+    }
+
+    // --- Consultas Sind*IA ---
+    match /consultas_sindia/{consultaId} {
+      function isValidConsulta(data) {
+        return data.keys().hasAll(['consulta_id', 'uid_usuario', 'pregunta_texto', 'respuesta_generada'])
+          && data.uid_usuario == request.auth.uid
+          && data.pregunta_texto is string && data.pregunta_texto.size() <= 2000
+          && data.respuesta_generada is string && data.respuesta_generada.size() <= 10000;
+      }
+
+      allow list: if isSignedIn() && resource.data.uid_usuario == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.uid_usuario == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(consultaId) && isValidConsulta(incoming()) && incoming().timestamp == request.time;
+    }
+
+    // --- Eventos Asistencia ---
+    match /eventos_asistencia/{attendanceId} {
+      function isValidAttendance(data) {
+        return data.keys().hasAll(['evento_id', 'uid_usuario', 'timestamp_ingreso'])
+          && data.uid_usuario == request.auth.uid
+          && isValidId(data.evento_id);
+      }
+
+      allow get: if isSignedIn() && resource.data.uid_usuario == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(attendanceId) && isValidAttendance(incoming()) && incoming().timestamp_ingreso == request.time;
+    }
+  }
+}

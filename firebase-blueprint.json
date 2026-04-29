@@ -1,0 +1,60 @@
+{
+  "entities": {
+    "User": {
+      "title": "Usuario App",
+      "description": "Perfil del funcionario o aprendiz en la aplicación.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Identificador único de autenticación." },
+        "nombres_completos": { "type": "string", "description": "Nombre del funcionario o aprendiz." },
+        "correo_institucional": { "type": "string", "description": "Correo con dominio @sena.edu.co." },
+        "rol": { "type": "string", "enum": ["INSTRUCTOR", "ADMINISTRATIVO", "APRENDIZ", "CONTRATISTA"] },
+        "area_tematica": { "type": "string", "description": "Área de desempeño." },
+        "centro_formacion": { "type": "string", "description": "Centro de formación (ej. CIES)." },
+        "regional": { "type": "string", "description": "Regional (ej. Huila)." },
+        "afiliado_active": { "type": "boolean", "description": "Estado de afiliación sindical." },
+        "fecha_registro": { "type": "string", "format": "date-time", "description": "Fecha de registro en la app." }
+      },
+      "required": ["uid", "nombres_completos", "correo_institucional", "rol"]
+    },
+    "ChatLog": {
+      "title": "Registro de Consulta",
+      "description": "Registro de interacciones con Sind*IA.",
+      "type": "object",
+      "properties": {
+        "consulta_id": { "type": "string" },
+        "uid_usuario": { "type": "string" },
+        "pregunta_texto": { "type": "string" },
+        "respuesta_generada": { "type": "string" },
+        "documentos_contexto": { "type": "array", "items": { "type": "string" } },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["consulta_id", "uid_usuario", "pregunta_texto", "respuesta_generada"]
+    },
+    "EventAttendance": {
+      "title": "Asistencia a Evento",
+      "description": "Registro de asistencia via QR.",
+      "type": "object",
+      "properties": {
+        "evento_id": { "type": "string" },
+        "uid_usuario": { "type": "string" },
+        "timestamp_ingreso": { "type": "string", "format": "date-time" }
+      },
+      "required": ["evento_id", "uid_usuario", "timestamp_ingreso"]
+    }
+  },
+  "firestore": {
+    "/usuarios_app/{userId}": {
+      "schema": "User",
+      "description": "Colección de perfiles de usuario."
+    },
+    "/consultas_sindia/{consultaId}": {
+      "schema": "ChatLog",
+      "description": "Historial de consultas a la IA."
+    },
+    "/eventos_asistencia/{attendanceId}": {
+      "schema": "EventAttendance",
+      "description": "Registros de asistencia a eventos."
+    }
+  }
+}
